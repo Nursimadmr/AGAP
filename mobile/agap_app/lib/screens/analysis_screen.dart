@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -11,6 +12,7 @@ class AnalysisScreen extends StatefulWidget {
 class _AnalysisScreenState extends State<AnalysisScreen> {
   final ImagePicker _picker = ImagePicker();
   XFile? _selectedImage;
+  bool _isAnalyzing = false;
   Future<void>_pickImage(ImageSource source) async{
    try{
     final XFile? image = await _picker.pickImage(
@@ -43,6 +45,51 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
    }
   }
+  Future <void> _analyzeImage() async{
+    if(_selectedImage == null){
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lütfen önce bir fotoğraf seçin',
+        ),
+        ),
+        );
+        return;
+    }
+  
+  setState( () {
+    _isAnalyzing = true;
+  });
+  try {
+    await Future.delayed(
+      const Duration(seconds: 2,),
+    );
+    if(!mounted){
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text(
+        'Analiz işlemi için sistem hazır',
+      ),
+      ),
+      );
+ } catch (error) {
+  if (!mounted) {
+    return;
+  }
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        'Analiz sırasında bir hata oluştu: $error',
+      ),
+    ),
+  );
+ } finally { if (mounted) {
+     setState(() {
+    _isAnalyzing = false;
+  });
+}
+ }
+ }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -145,10 +192,65 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             const SizedBox(
               height:24,
           ),
-          Text(
-            'Seçilen dosya: ${_selectedImage!.name}',
+          const Text(
+            'Seçilen Görsel',
             textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
             ),
+          ),
+          const SizedBox(
+            height:12,
+            ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.file(
+                File(_selectedImage!.path),
+                height:240,
+                width:double.infinity,
+                fit:BoxFit.cover,
+              ),
+            ),
+            const SizedBox(
+              height:10 ,
+              ),
+          Text(
+            _selectedImage!.name,
+            textAlign: TextAlign.center,
+            style:const TextStyle( 
+              color: Colors.grey,
+              ),
+            ),
+           const SizedBox(
+            height:20,
+            ),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _isAnalyzing ? null: _analyzeImage,
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric( vertical:16,),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  ),
+                  child: _isAnalyzing ? const SizedBox(
+                    height:24,
+                    width:24,
+                    child:CircularProgressIndicator(
+                      strokeWidth:3,
+                    ),
+                    )
+                    : const Text(
+                      'İçeriği Analiz Et',
+                      style:TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      ),
+              ), 
+              ),
           ],
           ],
           ),
