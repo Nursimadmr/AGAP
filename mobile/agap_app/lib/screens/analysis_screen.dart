@@ -1,9 +1,17 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../widgets/analysis_header_card.dart';
+import '../widgets/analysis_method_button.dart';
+import '../widgets/selected_image_card.dart';
+import '../services/text_recognition_service.dart';
+import '../services/ingredient_analysis_service.dart';
+
+
 class AnalysisScreen extends StatefulWidget {
-  const AnalysisScreen({super.key});
+  const AnalysisScreen({
+    super.key,
+  });
 
   @override
   State<AnalysisScreen> createState() => _AnalysisScreenState();
@@ -11,250 +19,428 @@ class AnalysisScreen extends StatefulWidget {
 
 class _AnalysisScreenState extends State<AnalysisScreen> {
   final ImagePicker _picker = ImagePicker();
+  final TextRecognitionService _textRecognitionService = TextRecognitionService();//OCR Servisi
+  final IngredientAnalysisService _ingredientAnalysisService= IngredientAnalysisService();//İçerik Analiz Servisi
+
+
   XFile? _selectedImage;
   bool _isAnalyzing = false;
-  Future<void>_pickImage(ImageSource source) async{
-   try{
-    final XFile? image = await _picker.pickImage(
-      source: source,
-     imageQuality: 85, 
-     );
-     if(image == null){
-      return;
-     }
-     if(!mounted){
-      return;
-     }
-     setState(() {
-       _selectedImage = image;
-     });
-     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Fotoğraf başarıyla seçildi.'),
-      ),
-     );
-   }catch (error){
-    if(!mounted){
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(
-        'Fotoğraf seçilirken bir hata oluştu:$error',
-        ),
-        ),
-    );
-   }
-  }
-  Future <void> _analyzeImage() async{
-    if(_selectedImage == null){
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lütfen önce bir fotoğraf seçin',
-        ),
-        ),
-        );
-        return;
-    }
-  
-  setState( () {
-    _isAnalyzing = true;
-  });
-  try {
-    await Future.delayed(
-      const Duration(seconds: 2,),
-    );
-    if(!mounted){
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(
-        'Analiz işlemi için sistem hazır',
-      ),
-      ),
+  String _recognizedText=''; // Bu değişken fotoğraftan OCR ile okunan yazıyı tutar
+  List<String>_analysisWarnings=[];//şimdilik boş  
+
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: source,
+        imageQuality: 85,
       );
- } catch (error) {
-  if (!mounted) {
-    return;
+     //Kullanıcı fotoğraf seçmeden pencereyi kapatırsa işlem yapılmaz
+      if (image == null) {
+        return;
+      }
+     //Ekran kapanmışsa setState çalıştırılmaz
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _selectedImage = image;
+        _recognizedText='';     // Yeni fotoğraf seçilince önceki OCR sonucunu temizler
+        _analysisWarnings=[];
+      });
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Fotoğraf başarıyla seçildi.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Fotoğraf seçilirken bir hata oluştu: $error',
+          ),
+        ),
+      );
+    }
+  }
+  void _removeSelectedImage() {
+    setState(() {
+      _selectedImage = null; // seçili fotoğrafı ekrandan kaldırır
+      _recognizedText='';    // Fotoğraf kaldırılınca OCR sonucunu da temizler
+      _analysisWarnings=[];    
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Seçilen fotoğraf kaldırıldı.',
+        ),
+      ),
+    );
   }
 
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(
-        'Analiz sırasında bir hata oluştu: $error',
-      ),
-    ),
-  );
- } finally { if (mounted) {
-     setState(() {
-    _isAnalyzing = false;
-  });
-}
- }
- }
+
+  Future<void> _analyzeImage() async {
+    if (_selectedImage == null) {   // Kullanıcı fotoğraf seçmeden analiz butonuna basarsa uyarı verir
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Lütfen önce bir fotoğraf seçin.',
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    setState(() {
+      _isAnalyzing = true; //Analiz başladığında yükleme animasyonunu açar
+      _recognizedText=''; // Önceki OCR sonucunu temizler
+    });
+
+    try {
+      final String result=await _textRecognitionService.recognizeText(
+        _selectedImage!.path,
+      );  // Seçilen görselin dosya yolunu OCR servisine gönderir
+      
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _recognizedText=result;  //OCR sonucunu ekran değişkenine kaydeder
+      });
+
+      final warnings=_ingredientAnalysisService.analyze(result);
+      setState(() {
+        _recognizedText=result; 
+        _analysisWarnings=warnings;
+      });
+
+
+      if(result.isEmpty){  
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar( content: Text(
+            'Fotoğrafta okunabilir bir yazı bulunamadı',),
+            ),);
+            return;
+          } 
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Fotoğraftaki yazılar başarıyla okundu.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'OCR işlemi sırasında hata oluştu: $error',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isAnalyzing = false; //OCR işlemi başarılı veya hatalı sonuçlansada yükleme animasyonunu kapatır
+        });
+      }
+    }
+  }
+  @override
+  void dispose(){ //Kulllanıcı ekrandan çıktığında OCR servisini kapatır
+    _textRecognitionService.close(); super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar:AppBar(
-      title:const Text('Analiz'),
-      ),
-      body:Padding(
-      padding: const EdgeInsets.all(16),
-      child: ListView(
-        children: [
-          const Center(
-            child:Text(
-             '🔬 Ürün Analizi',
-             style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-             ), 
-            ),
-          ),
-          const SizedBox(
-            height:10,
-          ),
-          const Center(
-            child:Text(
-              'Ürünü analiz etmek için aşağıdaki yöntemlerden birini seç',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize:16,
-                color:Colors.green,
-              ),
-            ),
-          ),
-          const SizedBox(
-            height:30,
-          ),
-          Card(
-            child:ListTile(
-              leading:const Icon(
-               Icons.camera_alt, 
-              ),
-              title:const Text(
-                'Fotoğraf Çek',
-                ),
-                subtitle: const Text(
-                  'Kamerayı kullanarak ürün etiketini analiz et',
-                  ),
-                  trailing: const Icon(
-                    Icons.arrow_forward_ios,
-                    ),
-                    onTap:() {
-                      _pickImage(ImageSource.camera);
-                    },
-              ),
-          ),
-          const SizedBox(
-            height:12,
-          ),
-          Card(
-            child: ListTile(
-              leading: const Icon(
-                Icons.photo_library,
-                color:Colors.blue,
-              ),
-              title: const Text(
-                'Galeriden Seç',
-                ),
-               subtitle: const Text(
-                'Telefondaki bir ürün fotoğrafını analiz et',
-               ),
-               trailing: const Icon (
-                Icons.arrow_forward_ios,
-               ),
-               onTap:(){
-                _pickImage(ImageSource.gallery);
-               },
-               ),
-          ),
-          const SizedBox(
-            height:12,
-          ),
-          Card(
-            child:ListTile(
-              leading:const Icon(
-                Icons.qr_code_scanner,
-                color: Colors.orange,
-                ),
-                title: const Text(
-                  'Barkod Tara',
-                  ),
-                  subtitle: const Text(
-                    'Ürünün barkodunu kamerayla okut',
-                  ),
-                  trailing: const Icon(
-                    Icons.arrow_forward_ios,
-                    ),
-                    onTap: () {},
-                    ),
-          ),
-          if(_selectedImage!=null)...[
-            const SizedBox(
-              height:24,
-          ),
-          const Text(
-            'Seçilen Görsel',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(
-            height:12,
-            ),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.file(
-                File(_selectedImage!.path),
-                height:240,
-                width:double.infinity,
-                fit:BoxFit.cover,
-              ),
-            ),
-            const SizedBox(
-              height:10 ,
-              ),
-          Text(
-            _selectedImage!.name,
-            textAlign: TextAlign.center,
-            style:const TextStyle( 
-              color: Colors.grey,
-              ),
-            ),
-           const SizedBox(
-            height:20,
-            ),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _isAnalyzing ? null: _analyzeImage,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric( vertical:16,),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  ),
-                  child: _isAnalyzing ? const SizedBox(
-                    height:24,
-                    width:24,
-                    child:CircularProgressIndicator(
-                      strokeWidth:3,
-                    ),
-                    )
-                    : const Text(
-                      'İçeriği Analiz Et',
-                      style:TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      ),
-              ), 
-              ),
-          ],
-          ],
+      backgroundColor: const Color(0xFFF7F9F7),
+      appBar: AppBar(
+        centerTitle: true,
+        elevation: 0,
+        backgroundColor: const Color(0xFFF7F9F7),
+        foregroundColor: Colors.black87,
+        title: const Text(
+          'Ürün Analizi',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
           ),
         ),
-        );
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: ListView(
+          children: [
+            AnalysisHeaderCard(),
+            const SizedBox(height: 30),
+            const Text(
+              'Analiz Yöntemi',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Ürün etiketini nasıl eklemek istediğini seç.',
+              style: TextStyle(
+                color: Colors.grey.shade600,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 15),
+            Row(
+              children: [
+                AnalysisMethodButton(
+                  icon: Icons.camera_alt_rounded,
+                  title: 'Fotoğraf',
+                  subtitle: 'Kamerayla çek',
+                  color: Colors.green,
+                  onTap: () {
+                    _pickImage(ImageSource.camera);
+                  },
+                ),
+                const SizedBox(width: 10),
+                AnalysisMethodButton(
+                  icon: Icons.photo_library_rounded,
+                  title: 'Galeri',
+                  subtitle: 'Cihazdan seç',
+                  color: Colors.blue,
+                  onTap: () {
+                    _pickImage(ImageSource.gallery);
+                  },
+                ),
+                const SizedBox(width: 10),
+                AnalysisMethodButton(
+                  icon: Icons.qr_code_scanner_rounded,
+                  title: 'Barkod',
+                  subtitle: 'Ürünü hızlı tara',
+                  color: Colors.orange,
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Barkod tarama özelliği daha sonra eklenecek.',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+            if (_selectedImage != null) ...[
+              const SizedBox(height: 28),
+              SelectedImageCard(
+                imagePath: _selectedImage!.path,
+                imageName: _selectedImage!.name,
+                onChange: () {
+                  _pickImage(ImageSource.gallery);
+                },
+                onRemove: _removeSelectedImage,
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _isAnalyzing //OCR çalışırken butona tekrar basılmasını engeller
+                      ? null: _analyzeImage,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green.shade700,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: Colors.green.shade300,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 18,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: _isAnalyzing //Analiz devam ediyorsa yükleme simgesi gösterir
+                      ? const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children:[
+                          SizedBox(height: 22, width: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3,
+                            color: Colors.white,
+                          ),
+                          ),
+                          SizedBox(width:12),
+                          Text( 
+                            'Etiket okunuyor...',
+                            style:TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            ),
+                        ],
+                      ) : const Row(mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.document_scanner_rounded,),
+                        SizedBox(width:8),
+                        Text('Etiketi Oku',
+                        style: TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.bold, ),),
+                      ],),
+                      ),),
+              // OCR sonucu boş değilse sonuç kartını gösterir.
+              if (_recognizedText.isNotEmpty) ...[
+                const SizedBox(height: 18),
+
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Colors.green.shade100,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: 0.05,
+                        ),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            height: 42,
+                            width: 42,
+                            decoration: BoxDecoration(
+                              color: Colors.green.shade50,
+                              borderRadius:
+                                  BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.document_scanner_outlined,
+                              color: Colors.green.shade700,
+                            ),
+                          ),
+
+                          const SizedBox(width: 10),
+
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment:
+                                  CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Okunan Etiket Metni',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Fotoğraftan algılanan yazılar',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          Icon(
+                            Icons.check_circle_rounded,
+                            color: Colors.green.shade600,
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      Divider(
+                        color: Colors.grey.shade200,
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      SelectableText(
+                        _recognizedText,
+                        style: TextStyle(
+                          height: 1.6,
+                          fontSize: 14,
+                          color: Colors.grey.shade800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              if(_analysisWarnings.isNotEmpty)...[
+                const SizedBox(height:20),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.orange.shade100,),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0,5),),
+                  ]
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Icon(Icons.health_and_safety_rounded, 
+                      color: Colors.orange.shade700,),
+                      const SizedBox(width: 8),
+                      const Text("İçerik Analizi", 
+                      style:TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.bold,
+                      ),),
+                    ],),
+                    const SizedBox(height:16),
+                    ..._analysisWarnings.map((warning) => Padding(
+                      padding: const EdgeInsets.only(bottom:10),
+                      child:Row(
+                        crossAxisAlignment:CrossAxisAlignment.start,
+                        children:[
+                         const Icon( Icons.arrow_right,
+                         size:20,),
+                         const SizedBox(width:6),
+                         Expanded(child: Text(warning,
+                         style:const TextStyle(fontSize:15,),),), 
+                        ],
+                      ),),),
+                  ],),
+                ),
+              ]
+            ],
+
+            const SizedBox(height: 30),
+          ],
+        ),
+      ),
+    );
   }
 }
