@@ -47,7 +47,7 @@ class HealthProfile {
       hasSoyAllergy: map['has_soy_allergy'] == 1,
       hasPeanutAllergy: map['has_peanut_allergy'] == 1,
       hasNutAllergy: map['has_nut_allergy'] == 1,
-      isVegan: map['is-vegan'] == 1,
+      isVegan: map['is_vegan'] == 1,
       isVegetarian: map['is_vegetarian'] == 1,
     ); }
 }

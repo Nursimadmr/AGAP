@@ -39,7 +39,7 @@ class Product {
     fallback:'İçindekiler bilgisi bulunamadı',),
     imageUrl: _readString(productData,
     [
-      'image_front-url',
+      'image_front_url',
       'image_url',
     ],), 
    );
