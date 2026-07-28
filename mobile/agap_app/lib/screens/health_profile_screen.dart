@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'personal_analysis_screen.dart';
+import '../database/database_helper.dart';
+import '../models/health_profile.dart';
+
+
 
 class HealthProfileScreen extends StatefulWidget {
   const HealthProfileScreen({super.key});
 
   @override
-  State<HealthProfileScreen> createState() =>
-      _HealthProfileScreenState();
+  State<HealthProfileScreen> createState(){
+      return _HealthProfileScreenState();}
 }
 
-class _HealthProfileScreenState
-    extends State<HealthProfileScreen> {
+class _HealthProfileScreenState extends State<HealthProfileScreen> {
   bool _hasGlutenIntolerance = false;
   bool _hasCeliacDisease = false;
   bool _hasLactoseIntolerance = false;
@@ -21,6 +24,81 @@ class _HealthProfileScreenState
   bool _isVegan = false;
   bool _isVegetarian = false;
 
+  bool _isLoading = true;
+  bool _isSaving=false;
+  
+  @override
+  void initState(){ super.initState();
+  _loadHealthProfile();}
+
+  Future<void>_loadHealthProfile()async{
+    try{
+      final HealthProfile? profile=await DatabaseHelper.instance.getHealthProfile();
+
+      if(!mounted){return;}
+
+      if(profile != null){ setState(() {
+        _hasGlutenIntolerance=profile.hasGlutenIntolerance;
+        _hasCeliacDisease=profile.hasCeliacDisease;
+        _hasLactoseIntolerance=profile.hasLactoseIntolerance;
+        _hasEggAllergy=profile.hasEggAllergy;
+        _hasSoyAllergy=profile.hasSoyAllergy;
+        _hasPeanutAllergy=profile.hasPeanutAllergy;
+        _hasNutAllergy=profile.hasNutAllergy;
+        _isVegan=profile.isVegan;
+        _isVegetarian=profile.isVegetarian;
+      });}
+    }catch (error){if(!mounted){return;}
+    
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content:Text('Sağlık profili yüklenemedi:$error',),
+      backgroundColor:Colors.red,
+    ),);}
+    finally{ if(mounted){
+      setState(() {
+        _isLoading=false;
+      });
+    }}
+  }
+  Future<void>_saveHealthProfile() async {
+    setState(() {
+      _isSaving=true;
+    });
+
+    final HealthProfile profile=HealthProfile(
+      hasGlutenIntolerance: _hasGlutenIntolerance,
+      hasCeliacDisease: _hasCeliacDisease, 
+      hasLactoseIntolerance: _hasLactoseIntolerance, 
+      hasEggAllergy: _hasEggAllergy, 
+      hasSoyAllergy: _hasSoyAllergy, 
+      hasPeanutAllergy: _hasPeanutAllergy, 
+      hasNutAllergy: _hasNutAllergy, 
+      isVegan: _isVegan, 
+      isVegetarian: _isVegetarian,);
+      try{
+        await DatabaseHelper.instance.saveHealthProfile( profile,);
+        if(!mounted){return;}
+
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content:Text('Sağlık profiliniz başarıyla kaydedildi.',),
+          backgroundColor:Colors.green,
+        ),);
+        Navigator.pushReplacement(context,
+        MaterialPageRoute(builder: (context){
+          return PersonalAnalysisScreen();
+        },),);
+      }catch(error){if(!mounted){return;}
+      
+      ScaffoldMessenger.of(context).showSnackBar( SnackBar(
+        content: Text('Sağlık profili kaydedilemedi:$error',),
+        backgroundColor: Colors.red,),
+        );}
+
+        finally{if(!mounted){setState(() {
+          _isSaving=false;
+        });}}
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -29,7 +107,8 @@ class _HealthProfileScreenState
           'Sağlık Profili',
         ),
       ),
-      body: Padding(
+      body: _isLoading ? const Center(child: CircularProgressIndicator(),)
+       :Padding(
         padding: const EdgeInsets.all(16),
         child: ListView(
           children: [
@@ -233,32 +312,25 @@ class _HealthProfileScreenState
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pushReplacement(
-                 context,
-                 MaterialPageRoute(
-                 builder: (context) =>
-                 const PersonalAnalysisScreen(),
-                  ),
-                );
-                },
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 16,
-                  ),
+                onPressed: _isSaving ? null:_saveHealthProfile,
+                style:ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical:16,),
                 ),
-                child: const Text(
-                  'Profili Kaydet ve Devam Et',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
+                child: _isSaving ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth:2,
                   ),
+                ) : const Text('Profili Kaydet ve Devam Et ',
+                style: TextStyle(fontSize: 17,
+                fontWeight: FontWeight.bold,
                 ),
+                ),
+              ),),],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+              ),
+      );
+   }
 }
+                
