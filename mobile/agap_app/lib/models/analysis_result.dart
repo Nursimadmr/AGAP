@@ -1,4 +1,4 @@
-enum RiskLevel { safe, caution, high }
+enum RiskLevel { safe, caution, high, unknown }
 
 class AnalysisResult {
   final List<String> warnings;

@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 
-class AnalysisMethodButton extends StatelessWidget{
+class AnalysisMethodButton extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final Color color;  
+  final Color color;
   final VoidCallback onTap;
 
-  const AnalysisMethodButton({super.key,
-  required this.icon,
-  required this.title,
-  required this.subtitle,
-  required this.color,
-  required this.onTap,});
+  const AnalysisMethodButton({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.onTap,
+  });
 
-   @override
+  @override
   Widget build(BuildContext context) {
     return Expanded(
       child: Material(
@@ -24,16 +26,11 @@ class AnalysisMethodButton extends StatelessWidget{
           borderRadius: BorderRadius.circular(22),
           child: Ink(
             height: 148,
-            padding: const EdgeInsets.symmetric(
-              vertical: 16,
-              horizontal: 8,
-            ),
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: color.withValues(alpha: 0.18),
-              ),
+              border: Border.all(color: color.withValues(alpha: 0.18)),
               boxShadow: [
                 BoxShadow(
                   color: color.withValues(alpha: 0.08),
@@ -59,11 +56,7 @@ class AnalysisMethodButton extends StatelessWidget{
                       ),
                     ],
                   ),
-                  child: Icon(
-                    icon,
-                    color: Colors.white,
-                    size: 27,
-                  ),
+                  child: Icon(icon, color: Colors.white, size: 27),
                 ),
                 const SizedBox(height: 10),
                 Text(

@@ -10,10 +10,22 @@ import '../widgets/selected_image_card.dart';
 import '../services/text_recognition_service.dart';
 import '../services/ingredient_analysis_service.dart';
 import 'barcode_scanner_screen.dart';
+import '../database/database_helper.dart';
+import '../models/analysis_result.dart';
+import '../models/health_profile.dart';
+import '../services/personal_analysis_service.dart';
+import '../widgets/personal_analysis_result_card.dart';
+
+enum AnalysisMode { quick, personal }
 
 class AnalysisScreen extends StatefulWidget {
   final ImageSource? initialSource;
-  const AnalysisScreen({super.key, this.initialSource});
+  final AnalysisMode mode;
+  const AnalysisScreen({
+    super.key,
+    this.initialSource,
+    this.mode = AnalysisMode.quick,
+  });
 
   @override
   State<AnalysisScreen> createState() {
@@ -28,6 +40,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   final IngredientAnalysisService _ingredientAnalysisService =
       IngredientAnalysisService(); //İçerik Analiz Servisi
   final OpenFoodFactsService _openFoodFactsService = OpenFoodFactsService();
+  final PersonalAnalysisService _personalAnalysisService =
+      PersonalAnalysisService();
 
   XFile? _selectedImage;
   bool _isAnalyzing = false;
@@ -36,10 +50,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   String _recognizedText =
       ''; // Bu değişken fotoğraftan OCR ile okunan yazıyı tutar
   List<String> _analysisWarnings = []; //şimdilik boş
+  AnalysisResult? _personalAnalysisResult;
 
   @override
   void initState() {
     super.initState();
+    debugPrint('ANALYSIS MODE: ${widget.mode}');
+
     if (widget.initialSource != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _pickImage(widget.initialSource!);
@@ -51,7 +68,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     try {
       final XFile? image = await _picker.pickImage(
         source: source,
-        imageQuality: 85,
+        imageQuality: 100,
+        preferredCameraDevice: CameraDevice.rear,
       );
       //Kullanıcı fotoğraf seçmeden pencereyi kapatırsa işlem yapılmaz
       if (image == null) {
@@ -67,6 +85,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         _recognizedText =
             ''; // Yeni fotoğraf seçilince önceki OCR sonucunu temizler
         _analysisWarnings = [];
+        _personalAnalysisResult = null;
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -104,12 +123,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
       return;
     }
-
-    setState(() {
-      _isAnalyzing = true; //Analiz başladığında yükleme animasyonunu açar
-      _recognizedText = ''; // Önceki OCR sonucunu temizler
-    });
-
     try {
       final String result = await _textRecognitionService.recognizeText(
         _selectedImage!.path,
@@ -122,12 +135,47 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         _recognizedText = result; //OCR sonucunu ekran değişkenine kaydeder
       });
 
-      final warnings = _ingredientAnalysisService.analyze(result);
+      final List<String> warnings = _ingredientAnalysisService.analyze(result);
+      AnalysisResult? personalResult;
+
+      if (widget.mode == AnalysisMode.personal) {
+        final HealthProfile? profile = await DatabaseHelper.instance
+            .getHealthProfile();
+
+        if (profile == null) {
+          personalResult = const AnalysisResult(
+            warnings: [
+              'Kişisel analiz yapılabilmesi için önce sağlık profilinizi oluşturun.',
+            ],
+            riskLevel: RiskLevel.unknown,
+            riskCount: 0,
+            safetyScore: 0,
+          );
+        } else {
+          final Product ocrProduct = Product(
+            barcode: '',
+            productName: 'Etiketten Okunan Ürün',
+            brand: 'Marka bilgisi bulunamadı',
+            ingredientsText: result,
+            imageUrl: '',
+          );
+
+          personalResult = _personalAnalysisService.analyze(
+            product: ocrProduct,
+            profile: profile,
+          );
+        }
+      }
+
+      if (!mounted) {
+        return;
+      }
+
       setState(() {
         _recognizedText = result;
         _analysisWarnings = warnings;
+        _personalAnalysisResult = personalResult;
       });
-
       if (result.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -138,7 +186,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Fotoğraftaki yazılar başarıyla okundu.')),
+        SnackBar(
+          content: Text(
+            widget.mode == AnalysisMode.personal
+                ? 'Etiket okundu ve kişisel analiz tamamlandı.'
+                : 'Fotoğraftaki yazılar başarıyla okundu.',
+          ),
+        ),
       );
     } catch (error) {
       if (!mounted) {
@@ -235,9 +289,11 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         elevation: 0,
         backgroundColor: const Color(0xFFF7F9F7),
         foregroundColor: Colors.black87,
-        title: const Text(
-          'Ürün Analizi',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          widget.mode == AnalysisMode.personal
+              ? 'Kişisel Analiz'
+              : 'Hızlı Analiz',
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: Padding(
@@ -252,7 +308,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Ürün etiketini nasıl eklemek istediğini seç.',
+              widget.mode == AnalysisMode.personal
+                  ? 'Ürün etiketini ekleyin.İçerikler sağlık profilinize göre analiz edilecektir'
+                  : 'Ürün etiketini kamera,galeri veya barkod ile inceleyin.',
               style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
             ),
             const SizedBox(height: 15),
@@ -327,10 +385,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   ),
                   child:
                       _isAnalyzing //Analiz devam ediyorsa yükleme simgesi gösterir
-                      ? const Row(
+                      ? Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            SizedBox(
+                            const SizedBox(
                               height: 22,
                               width: 22,
                               child: CircularProgressIndicator(
@@ -338,24 +396,28 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                                 color: Colors.white,
                               ),
                             ),
-                            SizedBox(width: 12),
+                            const SizedBox(width: 12),
                             Text(
-                              'Etiket okunuyor...',
-                              style: TextStyle(
+                              widget.mode == AnalysisMode.personal
+                                  ? 'Etiket okunuyor ve analiz yapılıyor...'
+                                  : 'Etiket okunuyor...',
+                              style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ],
                         )
-                      : const Row(
+                      : Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.document_scanner_rounded),
-                            SizedBox(width: 8),
+                            const Icon(Icons.document_scanner_rounded),
+                            const SizedBox(width: 8),
                             Text(
-                              'Etiketi Oku',
-                              style: TextStyle(
+                              widget.mode == AnalysisMode.personal
+                                  ? 'Etiketi Oku ve Analiz Et'
+                                  : 'Etiketi oku',
+                              style: const TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -364,152 +426,157 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                         ),
                 ),
               ),
-              // OCR sonucu boş değilse sonuç kartını gösterir.
-              if (_recognizedText.isNotEmpty) ...[
-                const SizedBox(height: 18),
-
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.green.shade100),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 14,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            height: 42,
-                            width: 42,
-                            decoration: BoxDecoration(
-                              color: Colors.green.shade50,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              Icons.document_scanner_outlined,
-                              color: Colors.green.shade700,
-                            ),
-                          ),
-
-                          const SizedBox(width: 10),
-
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Okunan Etiket Metni',
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Fotoğraftan algılanan yazılar',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          Icon(
-                            Icons.check_circle_rounded,
-                            color: Colors.green.shade600,
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 14),
-
-                      Divider(color: Colors.grey.shade200),
-
-                      const SizedBox(height: 10),
-
-                      SelectableText(
-                        _recognizedText,
-                        style: TextStyle(
-                          height: 1.6,
-                          fontSize: 14,
-                          color: Colors.grey.shade800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
-              if (_analysisWarnings.isNotEmpty) ...[
+              if (widget.mode == AnalysisMode.personal &&
+                  _personalAnalysisResult != null) ...[
                 const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.orange.shade100),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 12,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.health_and_safety_rounded,
-                            color: Colors.orange.shade700,
+                PersonalAnalysisResultCard(result: _personalAnalysisResult!),
+              ],
+            ], // OCR sonucu boş değilse sonuç kartını gösterir.
+            if (_recognizedText.isNotEmpty) ...[
+              const SizedBox(height: 20),
+
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.green.shade100),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          height: 42,
+                          width: 42,
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade50,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            "İçerik Analizi",
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
+                          child: Icon(
+                            Icons.document_scanner_outlined,
+                            color: Colors.green.shade700,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      ..._analysisWarnings.map(
-                        (warning) => Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Row(
+                        ),
+
+                        const SizedBox(width: 10),
+
+                        const Expanded(
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.arrow_right, size: 20),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  warning,
-                                  style: const TextStyle(fontSize: 15),
+                              Text(
+                                'Okunan Etiket Metni',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Fotoğraftan algılanan yazılar',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
                                 ),
                               ),
                             ],
                           ),
                         ),
+
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: Colors.green.shade600,
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    Divider(color: Colors.grey.shade200),
+
+                    const SizedBox(height: 10),
+
+                    SelectableText(
+                      _recognizedText,
+                      style: TextStyle(
+                        height: 1.6,
+                        fontSize: 14,
+                        color: Colors.grey.shade800,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
+            ],
+
+            if (widget.mode == AnalysisMode.quick &&
+                _analysisWarnings.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.orange.shade100),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.health_and_safety_rounded,
+                          color: Colors.orange.shade700,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          "İçerik Analizi",
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    ..._analysisWarnings.map(
+                      (warning) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.arrow_right, size: 20),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                warning,
+                                style: const TextStyle(fontSize: 15),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
 
             const SizedBox(height: 30),

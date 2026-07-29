@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'screens/home_screen.dart';
-void main(){
+
+void main() {
   runApp(MyApp());
 }
-class MyApp extends StatelessWidget{
+
+class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  @override 
-  Widget build(BuildContext context){ 
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'AGAP',
-     home:const HomeScreen(), 
-      );  
+      home: const HomeScreen(),
+    );
   }
 }

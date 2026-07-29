@@ -8,7 +8,24 @@ class PersonalAnalysisService {
     required HealthProfile profile,
   }) {
     final List<String> warnings = [];
-    final String ingredients = product.ingredientsText.toLowerCase();
+    final String ingredients = product.ingredientsText.trim().toLowerCase();
+    final bool ingredientsUnivailable =
+        ingredients.isEmpty ||
+        ingredients == 'bilgi bulunamadı' ||
+        ingredients == 'bilgi bulunamadı' ||
+        ingredients == 'içindekiler bilgisi bulunamadı' ||
+        ingredients == 'içindekiler bilgisi bulunamadı';
+
+    if (ingredientsUnivailable) {
+      return const AnalysisResult(
+        warnings: [
+          'Ürünün içindekiler bilgisi bulunamadığı için kişisel analiz yapılamadı',
+        ],
+        riskLevel: RiskLevel.unknown,
+        riskCount: 0,
+        safetyScore: 0,
+      );
+    }
 
     final List<String> glutenKeywords = [
       'buğday',

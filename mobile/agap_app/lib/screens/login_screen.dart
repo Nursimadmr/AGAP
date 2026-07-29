@@ -16,11 +16,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final AuthService _authService = AuthService();
 
-  final TextEditingController _emailController =
-      TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
 
-  final TextEditingController _passwordController =
-      TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
 
   bool _isPasswordVisible = false;
   bool _isLoading = false;
@@ -33,8 +31,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
-    final bool isValid =
-        _formKey.currentState?.validate() ?? false;
+    final bool isValid = _formKey.currentState?.validate() ?? false;
 
     if (!isValid) {
       return;
@@ -45,8 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final bool hasRegisteredUser =
-          await _authService.hasRegisteredUser();
+      final bool hasRegisteredUser = await _authService.hasRegisteredUser();
 
       if (!mounted) {
         return;
@@ -55,9 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!hasRegisteredUser) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Kayıtlı hesap bulunamadı. Önce hesap oluşturun.',
-            ),
+            content: Text('Kayıtlı hesap bulunamadı. Önce hesap oluşturun.'),
             backgroundColor: Colors.orange,
           ),
         );
@@ -65,8 +59,7 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
 
-      final bool loginSuccessful =
-          await _authService.login(
+      final bool loginSuccessful = await _authService.login(
         email: _emailController.text,
         password: _passwordController.text,
       );
@@ -78,9 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!loginSuccessful) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'E-posta veya şifre hatalı.',
-            ),
+            content: Text('E-posta veya şifre hatalı.'),
             backgroundColor: Colors.red,
           ),
         );
@@ -103,9 +94,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Giriş sırasında hata oluştu: $error',
-          ),
+          content: Text('Giriş sırasında hata oluştu: $error'),
           backgroundColor: Colors.red,
         ),
       );
@@ -121,64 +110,45 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Giriş Yap'),
-      ),
+      appBar: AppBar(title: const Text('Giriş Yap')),
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Form(
             key: _formKey,
             child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(
-                  Icons.account_circle,
-                  size: 90,
-                  color: Colors.green,
-                ),
+                const Icon(Icons.account_circle, size: 90, color: Colors.green),
                 const SizedBox(height: 20),
                 const Text(
                   'AGAP\'a Giriş',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 10),
                 const Text(
                   'Kişisel analiz sonuçları için hesabınıza giriş yapın.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey,
-                  ),
+                  style: TextStyle(fontSize: 16, color: Colors.grey),
                 ),
                 const SizedBox(height: 32),
                 TextFormField(
                   controller: _emailController,
-                  keyboardType:
-                      TextInputType.emailAddress,
-                  textInputAction:
-                      TextInputAction.next,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
                     labelText: 'E-posta',
                     hintText: 'eposta@ornek.com',
-                    prefixIcon: Icon(
-                      Icons.email_outlined,
-                    ),
+                    prefixIcon: Icon(Icons.email_outlined),
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) {
-                    if (value == null ||
-                        value.trim().isEmpty) {
+                    if (value == null || value.trim().isEmpty) {
                       return 'Lütfen e-posta adresinizi girin.';
                     }
 
-                    if (!value.contains('@') ||
-                        !value.contains('.')) {
+                    if (!value.contains('@') || !value.contains('.')) {
                       return 'Geçerli bir e-posta adresi girin.';
                     }
 
@@ -189,8 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextFormField(
                   controller: _passwordController,
                   obscureText: !_isPasswordVisible,
-                  textInputAction:
-                      TextInputAction.done,
+                  textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) {
                     if (!_isLoading) {
                       _login();
@@ -198,14 +167,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   },
                   decoration: InputDecoration(
                     labelText: 'Şifre',
-                    prefixIcon: const Icon(
-                      Icons.lock_outline,
-                    ),
+                    prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       onPressed: () {
                         setState(() {
-                          _isPasswordVisible =
-                              !_isPasswordVisible;
+                          _isPasswordVisible = !_isPasswordVisible;
                         });
                       },
                       icon: Icon(
@@ -214,12 +180,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             : Icons.visibility,
                       ),
                     ),
-                    border:
-                        const OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                   ),
                   validator: (value) {
-                    if (value == null ||
-                        value.isEmpty) {
+                    if (value == null || value.isEmpty) {
                       return 'Lütfen şifrenizi girin.';
                     }
 
@@ -232,20 +196,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 28),
                 ElevatedButton(
-                  onPressed:
-                      _isLoading ? null : _login,
+                  onPressed: _isLoading ? null : _login,
                   style: ElevatedButton.styleFrom(
-                    padding:
-                        const EdgeInsets.symmetric(
-                      vertical: 16,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
                   child: _isLoading
                       ? const SizedBox(
                           width: 24,
                           height: 24,
-                          child:
-                              CircularProgressIndicator(
+                          child: CircularProgressIndicator(
                             strokeWidth: 2,
                             color: Colors.white,
                           ),
@@ -254,8 +213,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           'Giriş Yap',
                           style: TextStyle(
                             fontSize: 17,
-                            fontWeight:
-                                FontWeight.bold,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                 ),
@@ -271,17 +229,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     );
                   },
-                  child: const Text(
-                    'Hesabın yok mu? Hesap oluştur',
-                  ),
+                  child: const Text('Hesabın yok mu? Hesap oluştur'),
                 ),
                 TextButton(
                   onPressed: () {
                     Navigator.pop(context);
                   },
-                  child: const Text(
-                    'Hızlı analize devam et',
-                  ),
+                  child: const Text('Hızlı analize devam et'),
                 ),
               ],
             ),

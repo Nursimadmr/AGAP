@@ -13,33 +13,38 @@ class BarcodeScannerScreen extends StatefulWidget {
 class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
   final MobileScannerController _scannerController = MobileScannerController(
     facing: CameraFacing.back,
-    detectionSpeed:DetectionSpeed.noDuplicates,
-    detectionTimeoutMs: 250, autoStart:true,
-   );
+    detectionSpeed: DetectionSpeed.noDuplicates,
+    detectionTimeoutMs: 250,
+    autoStart: true,
+  );
 
   bool _isBarcodeDetected = false;
   String? _detectedBarcode;
 
-Future<void> _handleBarcodeDetection(BarcodeCapture capture,)async{
-  if(_isBarcodeDetected || !mounted){return;}
-  String? barcodeValue;
-  for(final Barcode barcode in capture.barcodes){
-    final String? rawValue=barcode.rawValue;
-
-    if(rawValue != null && rawValue.trim().isNotEmpty){
-      barcodeValue=rawValue.trim();
-      break;
+  Future<void> _handleBarcodeDetection(BarcodeCapture capture) async {
+    if (_isBarcodeDetected || !mounted) {
+      return;
     }
-  }
-  if (barcodeValue == null){return;}
-  debugPrint('Barkod algılandı:$barcodeValue');
+    String? barcodeValue;
+    for (final Barcode barcode in capture.barcodes) {
+      final String? rawValue = barcode.rawValue;
 
-  setState(() {
-    _isBarcodeDetected = true;
-    _detectedBarcode=barcodeValue;
-  });
-  await _scannerController.stop();
-}
+      if (rawValue != null && rawValue.trim().isNotEmpty) {
+        barcodeValue = rawValue.trim();
+        break;
+      }
+    }
+    if (barcodeValue == null) {
+      return;
+    }
+    debugPrint('Barkod algılandı:$barcodeValue');
+
+    setState(() {
+      _isBarcodeDetected = true;
+      _detectedBarcode = barcodeValue;
+    });
+    await _scannerController.stop();
+  }
 
   Future<void> _scanAgain() async {
     setState(() {
@@ -66,31 +71,29 @@ Future<void> _handleBarcodeDetection(BarcodeCapture capture,)async{
       ),
       body: Stack(
         children: [
-       MobileScanner(
-  controller: _scannerController,
-  onDetect: _handleBarcodeDetection,
-  errorBuilder: (context, error) {
-    debugPrint('Kamera hatası: $error');
+          MobileScanner(
+            controller: _scannerController,
+            onDetect: _handleBarcodeDetection,
+            errorBuilder: (context, error) {
+              debugPrint('Kamera hatası: $error');
 
-    return Center(
-      child: Container(
-        margin: const EdgeInsets.all(24),
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Text(
-          'Kamera başlatılamadı.\n$error',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Colors.red,
+              return Center(
+                child: Container(
+                  margin: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Text(
+                    'Kamera başlatılamadı.\n$error',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ),
+              );
+            },
           ),
-        ),
-      ),
-    );
-  },
-),
           Positioned.fill(
             child: IgnorePointer(
               child: Container(

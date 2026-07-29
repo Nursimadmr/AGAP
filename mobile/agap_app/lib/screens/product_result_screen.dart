@@ -1,28 +1,36 @@
 import 'package:flutter/material.dart';
-import '../models/product.dart';
 import 'package:image_picker/image_picker.dart';
-import 'analysis_screen.dart';
+
 import '../database/database_helper.dart';
+import '../models/analysis_result.dart';
 import '../models/health_profile.dart';
+import '../models/product.dart';
 import '../services/personal_analysis_service.dart';
-import 'package:agap_app/models/analysis_result.dart';
+import 'analysis_screen.dart';
+import '../widgets/personal_analysis_result_card.dart';
 
 class ProductResultScreen extends StatelessWidget {
   final Product product;
 
   const ProductResultScreen({super.key, required this.product});
-  Future<AnalysisResult> _loadPersonalWarnings() async {
+
+  Future<AnalysisResult> _loadPersonalAnalysis() async {
     final HealthProfile? profile = await DatabaseHelper.instance
         .getHealthProfile();
+
     if (profile == null) {
       return const AnalysisResult(
-        warnings: [],
-        riskLevel: RiskLevel.safe,
+        warnings: [
+          'Kişisel analiz yapılabilmesi için önce sağlık profilinizi oluşturun.',
+        ],
+        riskLevel: RiskLevel.unknown,
         riskCount: 0,
-        safetyScore: 100,
+        safetyScore: 0,
       );
     }
+
     final PersonalAnalysisService analysisService = PersonalAnalysisService();
+
     return analysisService.analyze(product: product, profile: profile);
   }
 
@@ -31,7 +39,10 @@ class ProductResultScreen extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (context) {
-          return AnalysisScreen(initialSource: source);
+          return AnalysisScreen(
+            initialSource: source,
+            mode: AnalysisMode.personal,
+          );
         },
       ),
     );
@@ -40,12 +51,15 @@ class ProductResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String ingredientsText = product.ingredientsText.trim();
+
     final bool hasIngredients =
         ingredientsText.isNotEmpty &&
         ingredientsText.toLowerCase() != 'içindekiler bilgisi bulunamadı' &&
         ingredientsText.toLowerCase() != 'bilgi bulunamadı';
+
     final String imageUrl = product.imageUrl.trim();
     final bool hasProductImage = imageUrl.isNotEmpty;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9F7),
       appBar: AppBar(title: const Text('Ürün Bilgileri'), centerTitle: true),
@@ -125,17 +139,13 @@ class ProductResultScreen extends StatelessWidget {
               ],
             ),
           ),
-
           const SizedBox(height: 20),
-
           _ProductInformationCard(
             icon: Icons.business_outlined,
             title: 'Marka',
             value: product.brand,
           ),
-
           const SizedBox(height: 14),
-
           if (hasIngredients)
             _ProductInformationCard(
               icon: Icons.receipt_long_outlined,
@@ -151,10 +161,9 @@ class ProductResultScreen extends StatelessWidget {
                 _openLabelScanner(context, ImageSource.gallery);
               },
             ),
-
           const SizedBox(height: 20),
           FutureBuilder<AnalysisResult>(
-            future: _loadPersonalWarnings(),
+            future: _loadPersonalAnalysis(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const _PersonalAnalysisLoadingCard();
@@ -169,12 +178,13 @@ class ProductResultScreen extends StatelessWidget {
               final AnalysisResult result =
                   snapshot.data ??
                   const AnalysisResult(
-                    warnings: [],
-                    riskLevel: RiskLevel.safe,
+                    warnings: ['Ürün analizi için gerekli veriler alınamadı.'],
+                    riskLevel: RiskLevel.unknown,
                     riskCount: 0,
-                    safetyScore: 100,
+                    safetyScore: 0,
                   );
-              return _PersonalAnalysisResultCard(result: result);
+
+              return PersonalAnalysisResultCard(result: result);
             },
           ),
           const SizedBox(height: 20),
@@ -192,10 +202,10 @@ class ProductResultScreen extends StatelessWidget {
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Bu ekranda şu anda Open Food Facts '
-                    'servisinden alınan temel ürün bilgileri '
-                    'gösterilmektedir. Sağlık profiline özel '
-                    'Kişisel analiz sağlık profiliniz kullanılarak otomatik olarak yapılmaktadır.',
+                    'Bu ekranda Open Food Facts servisinden alınan '
+                    'temel ürün bilgileri gösterilmektedir. '
+                    'Kişisel analiz, kayıtlı sağlık profiliniz '
+                    'kullanılarak otomatik olarak yapılmaktadır.',
                     style: TextStyle(fontSize: 14, height: 1.5),
                   ),
                 ),
@@ -311,7 +321,7 @@ class _MissingIngredientsCard extends StatelessWidget {
                   color: Colors.orange,
                 ),
               ),
-              SizedBox(width: 14),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,10 +335,10 @@ class _MissingIngredientsCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 7),
                     Text(
-                      'Bu ürünün içindekiler bilgisi '
-                      'Open Food Facts veritabanında bulunmuyor. '
-                      'Ürün etiketini tarayarak içeriği '
-                      'OCR ile okuyabilirsiniz.',
+                      'Bu ürünün içindekiler bilgisi Open Food '
+                      'Facts veritabanında bulunmuyor. Ürün '
+                      'etiketini tarayarak içeriği OCR ile '
+                      'okuyabilirsiniz.',
                       style: TextStyle(
                         fontSize: 14,
                         height: 1.5,
@@ -366,145 +376,6 @@ class _MissingIngredientsCard extends StatelessWidget {
   }
 }
 
-class _PersonalAnalysisResultCard extends StatelessWidget {
-  final AnalysisResult result;
-  const _PersonalAnalysisResultCard({required this.result});
-
-  @override
-  Widget build(BuildContext context) {
-    final bool hasWarning = result.riskCount > 0;
-    Color cardColor;
-    Color borderColor;
-    IconData icon;
-    switch (result.riskLevel) {
-      case RiskLevel.safe:
-        cardColor = Colors.green.shade50;
-        borderColor = Colors.green;
-        icon = Icons.verified;
-        break;
-
-      case RiskLevel.caution:
-        cardColor = Colors.orange.shade50;
-        borderColor = Colors.orange;
-        icon = Icons.warning_amber_rounded;
-        break;
-
-      case RiskLevel.high:
-        cardColor = Colors.red.shade50;
-        borderColor = Colors.red;
-        icon = Icons.dangerous;
-        break;
-    }
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: borderColor, size: 30),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      result.riskLevel == RiskLevel.safe
-                          ? 'Ürün güvenli'
-                          : result.riskLevel == RiskLevel.caution
-                          ? 'Dikkat Edilmeli'
-                          : 'Yüksek risk',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: borderColor,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'AGAP Güven Puanı: ${result.safetyScore}/100',
-                      style: TextStyle(
-                        color: borderColor,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Risk Sayısı:${result.riskCount}',
-                      style: TextStyle(
-                        color: Colors.grey.shade700,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: result.safetyScore / 100,
-              minHeight: 9,
-              backgroundColor: Colors.white,
-              color: borderColor,
-            ),
-          ),
-
-          const SizedBox(height: 6),
-
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              '${result.safetyScore}%',
-              style: TextStyle(
-                color: borderColor,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 12),
-          if (hasWarning)
-            ...result.warnings.map((warning) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('• '),
-                    Expanded(
-                      child: Text(
-                        warning,
-                        style: const TextStyle(fontSize: 14, height: 1.5),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            })
-          else
-            const Text(
-              'Ürün içeriğinde sağlık profilinizle '
-              'eşleşen belirgin bir risk bulunamadı.',
-              style: TextStyle(fontSize: 14, height: 1.5),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _PersonalAnalysisLoadingCard extends StatelessWidget {
   const _PersonalAnalysisLoadingCard();
 
@@ -528,7 +399,8 @@ class _PersonalAnalysisLoadingCard extends StatelessWidget {
           SizedBox(width: 14),
           Expanded(
             child: Text(
-              'Sağlık profilinize göre ürün analiz ediliyor...',
+              'Sağlık profilinize göre ürün '
+              'analiz ediliyor...',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
             ),
           ),

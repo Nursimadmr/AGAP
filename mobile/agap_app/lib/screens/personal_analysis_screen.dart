@@ -13,11 +13,15 @@ class PersonalAnalysisScreen extends StatelessWidget {
   PersonalAnalysisScreen({super.key});
 
   void _openAnalysisScreen(BuildContext context, ImageSource source) {
+    debugPrint('PERSONAL ekranından açılıyor: $source');
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) {
-          return AnalysisScreen(initialSource: source);
+          return AnalysisScreen(
+            initialSource: source,
+            mode: AnalysisMode.personal,
+          );
         },
       ),
     );
@@ -152,16 +156,16 @@ class PersonalAnalysisScreen extends StatelessWidget {
                               if (!context.mounted) {
                                 return;
                               }
-
+                             final String errorMessage=e.toString().replaceFirst('Exception: ','');
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    e.toString().replaceFirst(
-                                      'Exception: ',
-                                      '',
-                                    ),
+                                 '$errorMessage\n'
+                                 'Ürün etiketini kamera veya galeriden tarayabilirsiniz',
                                   ),
-                                  backgroundColor: Colors.red,
+                                  backgroundColor: Colors.orange,
+                                  duration:const Duration(seconds: 4),
+                                  behavior:SnackBarBehavior.floating, 
                                 ),
                               );
                             }

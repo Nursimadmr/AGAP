@@ -23,9 +23,7 @@ class SelectedImageCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: Colors.grey.shade200,
-        ),
+        border: Border.all(color: Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.07),
@@ -39,17 +37,11 @@ class SelectedImageCard extends StatelessWidget {
         children: [
           const Row(
             children: [
-              Icon(
-                Icons.image_rounded,
-                color: Colors.green,
-              ),
+              Icon(Icons.image_rounded, color: Colors.green),
               SizedBox(width: 8),
               Text(
                 'Seçilen Ürün',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -77,10 +69,7 @@ class SelectedImageCard extends StatelessWidget {
                   imageName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.grey.shade700,
-                    fontSize: 13,
-                  ),
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
                 ),
               ),
             ],
@@ -91,20 +80,12 @@ class SelectedImageCard extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: onChange,
-                  icon: const Icon(
-                    Icons.refresh_rounded,
-                  ),
-                  label: const Text(
-                    'Değiştir',
-                  ),
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Değiştir'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.green.shade700,
-                    side: BorderSide(
-                      color: Colors.green.shade200,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 13,
-                    ),
+                    side: BorderSide(color: Colors.green.shade200),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
@@ -115,20 +96,12 @@ class SelectedImageCard extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: onRemove,
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                  ),
-                  label: const Text(
-                    'Kaldır',
-                  ),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  label: const Text('Kaldır'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.red.shade700,
-                    side: BorderSide(
-                      color: Colors.red.shade200,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 13,
-                    ),
+                    side: BorderSide(color: Colors.red.shade200),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
                     ),
